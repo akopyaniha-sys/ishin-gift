@@ -1,0 +1,795 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>ishin · Send a coffee</title>
+<!-- Telegram Mini App SDK: must load before the app script -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>(function(){var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.platform&&w.platform!=='unknown')document.documentElement.className+=' tg';})();</script>
+<style>:root{color-scheme:light;box-sizing:border-box;
+  --sat:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));
+  --sab:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));
+  padding-top:var(--sat)}html{scroll-padding-top:var(--sat)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Pangolin&family=Yomogi&display=swap">
+</head><body>
+<style>
+/* Layout: one phone-sized stage; five screens swap inside it like an app. Variant H world: coloured pencil on warm paper, navy ink. Light only. */
+:root{
+  --paper:#DDEEFB; --card:#FFF7E8; --ink:#23305E; --ink-soft:#5A6185; --brown:#6E4A3A;
+  --pink:#FF6FA5; --orange:#FF8A3D; --yellow:#FFC93C; --green:#4CC38A; --blue:#3FA7F5; --violet:#8B6CF0; --sky:#D7EEFF; --mint:#FEF4D2; --lock-a:#CFE6FA; --lock-b:#F7D9E6; --mint-edge:#F0DFA8;
+  --table:#CBE1F3; --chat:#E3EBEF; --line:#B5D2EA; --black:#111111; --white:#FFFFFF;
+  --hand:'Yomogi','Pangolin','Comic Sans MS',cursive; --body:'Nunito',system-ui,sans-serif;
+  --card-shadow:rgba(120,95,20,.2);
+  color-scheme:light;
+}
+/* three palettes to compare: background / card */
+:root{--mint:#DDEEFB;--mint-edge:#B7D6F0;--card-shadow:rgba(40,90,140,.22);--after:#FFFFFF;--line:#D3E1EC}
+/* background for the screens after delivery: white / yellow / green */
+:root[data-palette="yellow"]{--after:#FAF3E0;--line:#E3D5AE}
+:root[data-palette="green"]{--after:#E3F3E8;--line:#B9DCC5}
+#compose,#card,#done,#secret{--paper:var(--after)}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--ink);font-family:var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stage{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-block:12px;box-sizing:border-box}
+.phone{position:relative;width:min(402px,100%);height:min(874px,100%);border-radius:54px;overflow:hidden;overflow:clip;background:var(--paper);
+  box-shadow:0 0 0 8px var(--ink),0 24px 60px rgba(35,48,94,.35)}
+.note{font-size:12.5px;color:var(--ink-soft);text-align:center;max-width:402px;margin:0}
+@media (max-width:520px),(max-height:900px){
+  .phone{border-radius:0;box-shadow:none;width:100%;height:100%}
+  .stage{padding-block:0;gap:0} .note{display:none}
+  body{background:var(--paper);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+}
+svg.defs{position:absolute;width:0;height:0}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .35s ease,transform .35s ease,visibility 0s linear .35s;
+  opacity:0;transform:translateX(28px);visibility:hidden}
+.screen.on{opacity:1;transform:none;visibility:visible;transition:opacity .35s ease,transform .35s ease,visibility 0s}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.demo{border:0;cursor:pointer;position:absolute;top:12px;right:14px;z-index:20;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  background:rgba(35,48,94,.08);color:var(--ink-soft);padding:4px 9px;border-radius:99px}
+.wm{font-family:var(--hand);font-size:30px;line-height:1;letter-spacing:.02em}
+.wm span:nth-child(1){color:var(--pink)}.wm span:nth-child(2){color:var(--orange)}.wm span:nth-child(3){color:var(--green)}
+.wm span:nth-child(4){color:var(--blue)}.wm span:nth-child(5){color:var(--violet)}
+.wing{transform-box:view-box;transform-origin:44px 49px}
+
+/* ---------- chat (sender's messenger) ---------- */
+#chat{background:var(--chat)}
+.chat-top{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--white);border-bottom:1px solid #D6DEE3}
+.chat-top .back{border:0;background:none;color:var(--blue);font-size:26px;line-height:1;padding:0 4px}
+.ava{width:38px;height:38px;border-radius:50%;background:#FFB27A;color:var(--white);display:grid;place-items:center;font-weight:800}
+.chat-top b{display:block;font-size:16px}.chat-top small{color:#8A94A6;font-size:12.5px}
+.msgs{flex:1;overflow:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;
+  background-image:radial-gradient(rgba(35,48,94,.06) 1.2px,transparent 1.3px);background-size:18px 18px}
+.day{align-self:center;font-size:12px;color:#6F7A8C;background:rgba(255,255,255,.7);padding:3px 10px;border-radius:99px}
+.b{max-width:80%;padding:8px 12px 6px;border-radius:18px;font-size:15px;line-height:1.35;background:var(--white);box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.b.in{align-self:flex-start;border-bottom-left-radius:6px}
+.b.out{align-self:flex-end;border-bottom-right-radius:6px}
+.b time{display:block;text-align:right;font-size:11px;color:#8A94A6;margin-top:2px}
+.gift-msg{padding:6px;width:260px;max-width:82%}
+.gift-msg.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7) translateY(20px);opacity:0}}
+.lp{display:block;width:100%;text-align:left;border:0;padding:0;background:none;color:inherit}
+.lp-img{position:relative;display:block;height:150px;border-radius:13px;background:var(--paper);overflow:hidden}
+.lp-img .rb{position:absolute;left:-10px;right:-10px;bottom:-40px;opacity:.5}
+.lp-img svg.d{position:absolute;left:50%;top:14px;width:150px;height:133px;margin-left:-75px}
+.lp-txt{display:block;margin:8px 4px 0;border-left:3px solid var(--pink);padding:2px 0 0 9px}
+.lp-txt .site{display:block;font-family:var(--hand);font-size:14px;color:var(--pink)}
+.lp-txt b{display:block;font-size:15px;margin:1px 0 2px}
+.lp-txt span.p{display:block;font-size:13.5px;color:#4B5468}
+.lp-cta{display:block;margin:8px 4px 2px;text-align:center;font-weight:800;font-size:14px;color:var(--blue);padding:8px;border-radius:12px;background:#EAF5FE}
+.hint{align-self:center;margin-top:6px;font-size:13px;color:var(--ink);background:var(--yellow);padding:6px 12px;border-radius:99px;font-weight:800;
+  animation:nudge 2.4s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(-3px)}}
+.chat-bar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(12px + var(--sab));background:var(--white);border-top:1px solid #D6DEE3}
+.chat-bar .fake{flex:1;border:1px solid #D6DEE3;border-radius:99px;padding:9px 14px;color:#9AA3B2;font-size:14.5px}
+.pill{border:0;border-radius:99px;padding:9px 14px;font-weight:800;font-size:14px;background:var(--ink);color:var(--white);white-space:nowrap}
+
+/* ---------- compose ---------- */
+#compose{background:var(--paper)}
+.head{display:flex;align-items:center;gap:8px;padding:18px 18px 6px}
+.head .back{border:0;background:none;color:var(--ink);font-size:26px;line-height:1;padding:0 4px}
+.head h2{font-family:var(--hand);font-weight:400;font-size:28px;margin:0}
+.form{flex:1;overflow:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.f label{display:block;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:5px}
+.f input,.f textarea{width:100%;box-sizing:border-box;border:2px solid var(--ink);border-radius:14px;background:var(--card);padding:11px 13px;font:inherit;font-size:16px;color:var(--ink)}
+.f textarea{resize:none;height:84px;font-family:var(--hand);font-size:18px;line-height:1.3}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-direction:column;gap:8px}
+.chip{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 13px;font-weight:700;font-size:15px;color:var(--ink);text-align:left}
+.chip span{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-weight:600}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--white);box-shadow:3px 3px 0 var(--pink)}
+.big{border:0;border-radius:18px;padding:16px;font-weight:800;font-size:17px;background:var(--ink);color:var(--white);width:100%}
+.foot{padding:12px 20px calc(18px + var(--sab))}
+
+/* ---------- delivery ---------- */
+#deliver{background:var(--paper);align-items:center;text-align:center;padding:max(44px,calc(env(safe-area-inset-top,0px) + 8px)) 24px calc(24px + var(--sab));box-sizing:border-box}
+.logo{width:150px;height:86px;flex:none}
+.logo .rbm{stroke-dasharray:100;stroke-dashoffset:100}
+#deliver.on .logo .rbm{animation:draw 1.6s .2s ease-in-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.logo .rbw{opacity:.55}
+#deliver h1{font-family:var(--hand);font-weight:400;font-size:30px;line-height:1.15;margin:10px 0 4px;text-wrap:balance}
+#deliver .sub{margin:0;color:var(--ink-soft);font-size:16px;min-height:22px}
+.sky{position:relative;flex:1;width:100%;min-height:290px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spot{position:relative;width:0;height:0;margin:112px 0 108px;flex:none}
+.shadow{position:absolute;left:-60px;top:84px;width:120px;height:16px;border-radius:50%;background:rgba(110,74,58,.18);transform:scale(.2);opacity:0}
+.flyer{position:absolute;left:-104px;top:-110px;width:208px;height:185px}
+.flyer .bob{width:100%;height:100%;transform-origin:50% 100%}
+.flyer svg{width:100%;height:100%;overflow:visible}
+.trail i{position:absolute;width:14px;height:14px;margin:-7px;opacity:0}
+.trail i::before{content:"";position:absolute;inset:0;background:var(--c);
+  clip-path:path("M7 13 C2 9.6 0 6.2 0 4 C0 1.8 1.8 0 3.8 0 C5.2 0 6.4 .9 7 2.1 C7.6 .9 8.8 0 10.2 0 C12.2 0 14 1.8 14 4 C14 6.2 12 9.6 7 13 Z")}
+/* idle (before flight / reduced motion): dove already landed */
+.flyer{transform:none}
+.run .flyer{animation:flyIn 2.6s cubic-bezier(.45,.05,.35,1) both}
+.run .flyer .wing{animation:flap .2s ease-in-out 13 alternate both}
+.run .flyer .bob{animation:land .6s 2.55s ease-out both}
+.run .shadow{animation:shadowIn 2.6s ease-in both}
+.landed .shadow{transform:none;opacity:1}
+.landed .flyer .wing{animation:wave 3.2s 1s ease-in-out infinite}
+.run .trail i{animation:puff 2.2s ease-out both}
+@keyframes flyIn{
+  0%{transform:translate(-330px,-300px) rotate(-10deg) scale(.55)}
+  25%{transform:translate(-200px,-120px) rotate(-6deg) scale(.7)}
+  50%{transform:translate(-90px,-190px) rotate(8deg) scale(.82)}
+  75%{transform:translate(-10px,-70px) rotate(5deg) scale(.95)}
+  100%{transform:none}}
+@keyframes flap{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
+@keyframes wave{0%,80%,100%{transform:none}86%{transform:rotate(-22deg)}92%{transform:rotate(6deg)}}
+@keyframes land{0%{transform:none}35%{transform:scale(1.08,.9)}70%{transform:scale(.97,1.04)}100%{transform:none}}
+@keyframes shadowIn{0%,40%{transform:scale(.2);opacity:0}100%{transform:none;opacity:1}}
+@keyframes puff{0%{opacity:0;transform:scale(.3)}25%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:translateY(26px) scale(.6)}}
+.landtxt{flex:none;min-height:30px;margin:0;font-family:var(--hand);font-size:22px;color:var(--ink);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .5s .15s,transform .5s .15s}
+.landed .landtxt{opacity:1;transform:none}
+.take{opacity:0;transform:translateY(16px);transition:opacity .4s,transform .4s;pointer-events:none;width:100%}
+.landed .take{opacity:1;transform:none;pointer-events:auto}
+.take .big{background:var(--ink)}
+
+/* ---------- card ---------- */
+#card{background:var(--paper);padding:52px 20px calc(20px + var(--sab));box-sizing:border-box;gap:16px;overflow:auto}
+.cc{position:relative;width:100%;max-width:350px;aspect-ratio:1.586;align-self:center;border-radius:20px;background:var(--mint);color:var(--ink);overflow:hidden;
+  box-shadow:0 0 0 2px var(--mint-edge),0 14px 30px var(--card-shadow);flex:none}
+.cc .rb{position:absolute;right:-70px;top:-26px;width:260px;opacity:.5}
+.cc svg.d{position:absolute;right:-4px;bottom:4px;width:178px;height:158px}
+.cc .t{position:absolute;left:18px;top:16px}
+.cc .t .wm{font-size:22px}
+.cc .k{position:absolute;left:18px;top:52px;max-width:52%;font-family:var(--hand);font-size:32px;line-height:1}
+.cc .k small{display:block;font-size:19px;color:var(--ink-soft);margin-top:4px}
+.cc .n{position:absolute;left:18px;bottom:14px;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.cc .n .lab{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);font-weight:800}
+#card.on .cc{animation:cardIn .7s cubic-bezier(.2,1.2,.4,1)}
+@keyframes cardIn{from{opacity:0;transform:translateY(60px) scale(.85) rotate(-4deg)}}
+.letter{font-family:var(--hand);font-size:21px;line-height:1.3;margin:0;padding:2px 4px;text-wrap:pretty}
+.letter cite{display:block;font-style:normal;font-size:16px;color:var(--ink-soft);margin-top:4px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14.5px;padding:12px 14px;border:2px dashed var(--line);border-radius:14px}
+.facts dt{color:var(--ink-soft);font-weight:700}.facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.walletbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:14px;padding:15px 16px;background:var(--black);color:var(--white);font-weight:700;font-size:17px;width:100%}
+.small{font-size:12.5px;color:var(--ink-soft);text-align:center;margin:0}
+
+/* provisioning sheet */
+.scrim{position:absolute;inset:0;background:rgba(17,20,35,.45);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;z-index:10}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .3s}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--white);border-radius:26px 26px 0 0;padding:10px 22px calc(26px + var(--sab));
+  transform:translateY(105%);transition:transform .4s cubic-bezier(.2,.9,.3,1);z-index:11}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:9px;background:#D7D9E0;margin:0 auto 14px}
+.sheet h3{margin:0 0 4px;font-size:19px}
+.sheet .who{margin:0 0 14px;color:var(--ink-soft);font-size:14px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;opacity:.35;transition:opacity .3s}
+.steps li.go,.steps li.ok{opacity:1}
+.dot{width:24px;height:24px;border-radius:50%;border:2.5px solid #D7D9E0;box-sizing:border-box;position:relative;margin-top:1px}
+.go .dot{border-color:var(--blue);border-right-color:transparent;animation:spin .8s linear infinite}
+.ok .dot{border-color:var(--green);background:var(--green)}
+.ok .dot::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid var(--white);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steps b{display:block;font-size:15px}.steps small{display:block;color:var(--ink-soft);font-size:12.5px;font-variant-numeric:tabular-nums}
+
+/* ---------- done ---------- */
+#done{background:var(--paper);padding:52px 20px calc(20px + var(--sab));box-sizing:border-box;gap:14px;overflow:auto}
+.pocket{position:relative;width:100%;max-width:350px;align-self:center;height:214px;flex:none}
+.pocket .cc{position:absolute;left:0;right:0;top:0;transform:scale(.92);transform-origin:50% 0}
+#done.on .pocket .cc{animation:slideIn 1s .1s cubic-bezier(.5,0,.3,1) both}
+@keyframes slideIn{from{transform:scale(1) translateY(-40px)}to{transform:scale(.92)}}
+.pocket .lip{position:absolute;left:-6px;right:-6px;bottom:0;height:74px;border-radius:22px;background:var(--black);box-shadow:0 10px 24px rgba(17,17,17,.3)}
+.pocket .lip::before{content:"";position:absolute;left:14px;right:14px;top:10px;border-top:2px dashed rgba(255,247,232,.3)}
+.pocket .lip span{position:absolute;left:20px;bottom:16px;color:var(--card);font-weight:800;font-size:15px}
+.pocket .lip em{position:absolute;right:20px;bottom:16px;color:var(--green);font-style:normal;font-weight:800;font-size:14px}
+#done h1{font-family:var(--hand);font-weight:400;font-size:30px;margin:4px 0 0;text-align:center;text-wrap:balance}
+.how{margin:0;padding:12px 14px 12px 34px;font-size:15px;line-height:1.4;background:var(--card);border-radius:16px;box-shadow:0 0 0 2px var(--line)}
+.how li+li{margin-top:4px}
+.hato{display:flex;align-items:center;gap:10px;align-self:center;background:var(--white);border:2px solid var(--ink);border-radius:22px;padding:5px 16px 5px 8px;font-size:15px;font-weight:700}
+.hato .av{width:34px;height:34px;border-radius:50%;background:var(--yellow);display:grid;place-items:center}
+.link{border:0;background:none;color:var(--ink-soft);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:6px}
+.actions{display:flex;flex-direction:column;align-items:center;gap:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:14px;padding:4px;box-shadow:0 0 0 2px var(--line)}
+.seg button{border:0;background:none;border-radius:10px;padding:10px 6px;font-weight:800;font-size:14.5px;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--white)}
+.seghint{margin:6px 2px 0;font-size:13px;color:var(--ink-soft)}
+.row-links{display:flex;gap:18px;justify-content:center}
+#pay{background:var(--black);color:var(--white);padding:52px 20px calc(24px + var(--sab));box-sizing:border-box;align-items:center;gap:18px}
+.paytop{align-self:flex-start;font-size:28px;font-weight:800}
+#pay .cc{box-shadow:none}
+.reader{position:relative;width:96px;height:96px;margin-top:28px;display:grid;place-items:center;color:var(--white)}
+.reader .ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.5);animation:ripple 1.8s ease-out infinite}
+.reader .ring:nth-child(2){animation-delay:.6s}.reader .ring:nth-child(3){animation-delay:1.2s}
+@keyframes ripple{from{transform:scale(.45);opacity:1}to{transform:scale(1.25);opacity:0}}
+.reader svg{width:40px;height:40px;position:relative}
+.reader .checkic{display:none}
+.paid .reader .ring{display:none}
+.paid .reader{background:var(--green);border-radius:50%;animation:popin .4s cubic-bezier(.2,1.5,.4,1)}
+.paid .reader .phoneic{display:none}.paid .reader .checkic{display:block}
+@keyframes popin{from{transform:scale(.5)}}
+.paystate{margin:4px 0 0;font-size:20px;font-weight:800}
+.paysub{margin:0;color:#A9AEBD;font-size:15px;font-variant-numeric:tabular-nums}
+#anton{background:linear-gradient(170deg,var(--lock-a),var(--lock-b));align-items:center;padding:52px 14px calc(24px + var(--sab));box-sizing:border-box}
+.whose{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:rgba(255,255,255,.6);padding:5px 11px;border-radius:99px}
+.lock-time{font-size:84px;font-weight:700;line-height:1;margin-top:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.lock-date{font-size:17px;font-weight:700;margin-top:6px}
+.notif{display:grid;grid-template-columns:38px 1fr;gap:10px;width:100%;box-sizing:border-box;margin-top:36px;padding:12px 14px;border-radius:22px;background:rgba(255,255,255,.82);
+  box-shadow:0 8px 24px rgba(35,48,94,.15);text-align:left;opacity:0;transform:translateY(-30px) scale(.96)}
+#anton.on .notif{animation:notifIn .6s .7s cubic-bezier(.2,1.2,.4,1) forwards}
+@keyframes notifIn{to{opacity:1;transform:none}}
+.notif .ic{width:38px;height:38px;border-radius:10px;background:var(--mint);display:grid;place-items:center}
+.nb{min-width:0}.nh{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em}
+.nh span{text-transform:none;letter-spacing:0}
+.nb>b{display:block;font-size:15px;margin-top:2px}.nb p{margin:2px 0 0;font-size:14.5px;line-height:1.35}
+.lockbtn{background:rgba(35,48,94,.9)}
+#secret{background:var(--paper);align-items:center;text-align:center;padding:52px 24px calc(20px + var(--sab));box-sizing:border-box;gap:10px}
+.secretdove{width:200px;height:178px}
+#secret h1{font-family:var(--hand);font-weight:400;font-size:32px;margin:0}
+.secretp{margin:0;font-size:16px;color:var(--ink-soft);max-width:300px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* pencil clouds behind the first screen */
+.pclouds{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#deliver>*:not(.pclouds){position:relative;z-index:1}
+.pclouds .c1{animation:drift1 14s ease-in-out infinite alternate}
+.pclouds .c2{animation:drift2 18s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translateX(10px)}}
+@keyframes drift2{to{transform:translateX(-12px)}}
+/* ---------- Telegram Mini App ---------- */
+html,body{overscroll-behavior:none}
+body{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.tg-only{display:none}
+html.tg .tg-only{display:block}
+.foot .small{margin-top:10px}
+/* inside Telegram: no phone frame, the app fills the Telegram window */
+html.tg body{background:var(--paper);padding-left:0;padding-right:0}
+html.tg .stage{padding-block:0;gap:0}
+html.tg .phone{border-radius:0;box-shadow:none;width:100%;height:100%}
+html.tg .note{display:none}
+/* Telegram's own Back button replaces the in-page arrow */
+html.tg .head .back{display:none}
+html.tg .head{padding-left:20px}
+html.instant .screen{transition:none!important}
+</style>
+
+<svg class="defs" aria-hidden="true">
+<defs>
+<filter id="pencil" x="-15%" y="-15%" width="130%" height="130%">
+<feTurbulence type="fractalNoise" baseFrequency="1.5 0.28" numOctaves="3" seed="3" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -0.6" result="m"></feColorMatrix>
+<feComposite in="SourceGraphic" in2="m" operator="in" result="t"></feComposite>
+<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="5" result="w"></feTurbulence>
+<feDisplacementMap in="t" in2="w" scale="1.4" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+</filter>
+<filter id="pencil2" x="-15%" y="-15%" width="130%" height="130%">
+<feTurbulence type="fractalNoise" baseFrequency="0.28 1.5" numOctaves="3" seed="8" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.4 0 0 0 -0.75" result="m"></feColorMatrix>
+<feComposite in="SourceGraphic" in2="m" operator="in" result="t"></feComposite>
+<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="11" result="w"></feTurbulence>
+<feDisplacementMap in="t" in2="w" scale="1.4" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+</filter>
+<filter id="pencilEdge" x="-15%" y="-15%" width="130%" height="130%">
+<feTurbulence type="fractalNoise" baseFrequency="1.8" numOctaves="2" seed="13" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -0.35" result="m"></feColorMatrix>
+<feComposite in="SourceGraphic" in2="m" operator="in" result="t"></feComposite>
+<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="5" result="w"></feTurbulence>
+<feDisplacementMap in="t" in2="w" scale="1.4" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+</filter>
+<linearGradient id="hmGrad" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="62">
+<stop offset="0" stop-color="#4FA8E8"></stop><stop offset="0.45" stop-color="#A79BE8"></stop><stop offset="1" stop-color="#F28DB2"></stop>
+</linearGradient>
+<linearGradient id="hmGradDeep" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="62">
+<stop offset="0" stop-color="#2B86CF"></stop><stop offset="1" stop-color="#CB7695"></stop>
+</linearGradient>
+<linearGradient id="hmGradDark" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="62">
+<stop offset="0" stop-color="#7CC4F8"></stop><stop offset="1" stop-color="#F28DB2"></stop>
+</linearGradient>
+<g id="rainbow">
+<g filter="url(#pencil)" fill="none" stroke-width="5" stroke-linecap="round">
+<path d="M8 88 A72 72 0 0 1 152 88" stroke="#FF6FA5"></path>
+<path d="M13 88 A67 67 0 0 1 147 88" stroke="#FF8A3D"></path>
+<path d="M18 88 A62 62 0 0 1 142 88" stroke="#FFC93C"></path>
+<path d="M23 88 A57 57 0 0 1 137 88" stroke="#4CC38A"></path>
+<path d="M28 88 A52 52 0 0 1 132 88" stroke="#3FA7F5"></path>
+<path d="M33 88 A47 47 0 0 1 127 88" stroke="#8B6CF0"></path>
+</g>
+</g>
+<g id="hato"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGrad)"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGradDeep)"></path></g></g><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g class="wing"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#7CC4F8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#2B86CF"></path></g></g><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<path d="M40 46 Q31 37 21 30 M36 48 Q27 44 20 45" fill="none" stroke="#6E4A3A" stroke-width="0.8" stroke-linecap="round" filter="url(#pencilEdge)"></path></g><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#7A4E35" stroke-width="3" stroke-linecap="round" filter="url(#pencilEdge)"></path><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#FBEBC8" stroke-width="1.3" stroke-linecap="round"></path><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#FBEBC8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#F1D7A8"></path></g></g><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="none" stroke="#7A4E35" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)" fill="#FF6FA5"><path d="M74 54.3 C71.6 52.8 71.6 50.7 72.92 50.7 C73.52 50.7 74 51.18 74 51.72 C74 51.18 74.48 50.7 75.08 50.7 C76.4 50.7 76.4 52.8 74 54.3 Z"></path><path d="M79 54.3 C76.6 52.8 76.6 50.7 77.92 50.7 C78.52 50.7 79 51.18 79 51.72 C79 51.18 79.48 50.7 80.08 50.7 C81.4 50.7 81.4 52.8 79 54.3 Z"></path><path d="M84 54.3 C81.6 52.8 81.6 50.7 82.92 50.7 C83.52 50.7 84 51.18 84 51.72 C84 51.18 84.48 50.7 85.08 50.7 C86.4 50.7 86.4 52.8 84 54.3 Z"></path></g></g><ellipse cx="79" cy="46.3" rx="9" ry="1.6" fill="#6B4A35" filter="url(#pencil)"></ellipse><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#4FA8E8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#2B86CF"></path></g></g><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M79 24 L85.5 27.5 L79 31 Z" fill="#FFA62B"></path></g></g><path d="M66 33 Q68 31.5 70 33" fill="none" stroke="#FF6FA5" stroke-width="1.6" stroke-linecap="round" opacity=".55"></path><circle cx="73.5" cy="25.5" r="2.8" fill="#2A1B14"></circle><circle cx="74.4" cy="24.6" r="0.9" fill="#FFFFFF"></circle></g>
+<g id="hatoMint"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" style="fill:var(--mint)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGrad)"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGradDeep)"></path></g></g><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g class="wing"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" style="fill:var(--mint)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#7CC4F8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#2B86CF"></path></g></g><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<path d="M40 46 Q31 37 21 30 M36 48 Q27 44 20 45" fill="none" stroke="#6E4A3A" stroke-width="0.8" stroke-linecap="round" filter="url(#pencilEdge)"></path></g><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#7A4E35" stroke-width="3" stroke-linecap="round" filter="url(#pencilEdge)"></path><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#FBEBC8" stroke-width="1.3" stroke-linecap="round"></path><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" style="fill:var(--mint)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#FBEBC8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#F1D7A8"></path></g></g><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="none" stroke="#7A4E35" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)" fill="#FF6FA5"><path d="M74 54.3 C71.6 52.8 71.6 50.7 72.92 50.7 C73.52 50.7 74 51.18 74 51.72 C74 51.18 74.48 50.7 75.08 50.7 C76.4 50.7 76.4 52.8 74 54.3 Z"></path><path d="M79 54.3 C76.6 52.8 76.6 50.7 77.92 50.7 C78.52 50.7 79 51.18 79 51.72 C79 51.18 79.48 50.7 80.08 50.7 C81.4 50.7 81.4 52.8 79 54.3 Z"></path><path d="M84 54.3 C81.6 52.8 81.6 50.7 82.92 50.7 C83.52 50.7 84 51.18 84 51.72 C84 51.18 84.48 50.7 85.08 50.7 C86.4 50.7 86.4 52.8 84 54.3 Z"></path></g></g><ellipse cx="79" cy="46.3" rx="9" ry="1.6" fill="#6B4A35" filter="url(#pencil)"></ellipse><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" style="fill:var(--mint)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#4FA8E8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#2B86CF"></path></g></g><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M79 24 L85.5 27.5 L79 31 Z" fill="#FFA62B"></path></g></g><path d="M66 33 Q68 31.5 70 33" fill="none" stroke="#FF6FA5" stroke-width="1.6" stroke-linecap="round" opacity=".55"></path><circle cx="73.5" cy="25.5" r="2.8" fill="#2A1B14"></circle><circle cx="74.4" cy="24.6" r="0.9" fill="#FFFFFF"></circle></g>
+</defs>
+</svg>
+
+<div class="stage">
+<div class="phone" id="phone">
+<button class="demo" id="palBtn" aria-label="Switch background colour">Demo · <span id="palName">White</span></button>
+
+<!-- 1. Sender's chat: the card as it lands in a messenger -->
+<section class="screen on" id="chat" aria-label="Sender's chat">
+  <div class="chat-top">
+    <button class="back" aria-label="Back" tabindex="-1">‹</button>
+    <div class="ava" data-bind="toInitial">K</div>
+    <div><b data-bind="to">Katya</b><small>last seen recently</small></div>
+  </div>
+  <div class="msgs" id="msgs">
+    <span class="day">Today</span>
+    <div class="b in">Still at the office. My brain has stopped working<time>2:02 PM</time></div>
+    <div class="b out gift-msg" id="giftMsg">
+      <button class="lp" id="openLink" aria-label="Open the card as the recipient">
+        <span class="lp-img">
+          <svg class="rb" viewBox="0 0 160 92" aria-hidden="true"><use href="#rainbow"></use></svg>
+          <svg class="d" viewBox="10 13 90 80" aria-hidden="true"><use href="#hato"></use></svg>
+        </span>
+        <span class="lp-txt">
+          <span class="site">ishin</span>
+          <b>A coffee from <span data-bind="from">Anton</span></b>
+          <span class="p" data-bind="msg">You crossed my mind. This coffee's on me.</span>
+        </span>
+        <span class="lp-cta">Open</span>
+      </button>
+      <time>2:05 PM ✓✓</time>
+    </div>
+    <span class="hint">Tap the card to see what <span data-bind="to">Katya</span> sees</span>
+  </div>
+  <div class="chat-bar">
+    <span class="fake">Message</span>
+    <button class="pill" id="toCompose">New card</button>
+  </div>
+</section>
+
+<!-- 2. Compose -->
+<section class="screen" id="compose" aria-label="New card">
+  <div class="head"><button class="back" data-go="chat" aria-label="Back">‹</button><h2>Send a coffee</h2></div>
+  <form class="form" id="form" autocomplete="off">
+    <div class="row2">
+      <div class="f"><label for="fTo">To</label><input id="fTo" value="Katya" maxlength="16" required></div>
+      <div class="f"><label for="fFrom">From</label><input id="fFrom" value="Anton" maxlength="16" required></div>
+    </div>
+    <div class="f"><label id="drinkLbl">Gift</label>
+      <div class="chips" role="group" aria-labelledby="drinkLbl" id="chips">
+        <button type="button" class="chip" data-limit="10" data-kind="Coffee" aria-pressed="true">Coffee<span>up to $10</span></button>
+        <button type="button" class="chip" data-limit="20" data-kind="Coffee + snack" aria-pressed="false">Coffee + snack<span>up to $20</span></button>
+      </div>
+    </div>
+    <div class="f"><label for="fMsg">A few words</label><textarea id="fMsg" maxlength="90">You crossed my mind. This coffee's on me.</textarea></div>
+  </form>
+  <div class="foot"><button class="big" id="send">Send to chat</button><p class="small tg-only">You’ll pick a Telegram chat. When they tap the link, Hato-kun flies in.</p></div>
+</section>
+
+<!-- 3. Delivery: Hato-kun flies in with the coffee -->
+<section class="screen" id="deliver" aria-label="Delivery">
+  <svg class="pclouds" viewBox="0 0 400 874" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="c1" opacity="0.95"><g fill="none" stroke="#A9CFEE" stroke-width="3.4" filter="url(#pencilEdge)"><circle cx="58.0" cy="250.0" r="22.0"></circle><circle cx="34.0" cy="256.0" r="16.0"></circle><circle cx="82.0" cy="257.0" r="17.0"></circle><circle cx="47.0" cy="240.0" r="15.0"></circle><circle cx="70.0" cy="239.0" r="14.0"></circle><circle cx="18.0" cy="262.0" r="10.0"></circle><circle cx="98.0" cy="263.0" r="11.0"></circle><rect x="10.0" y="256.0" width="96.0" height="14.0" rx="7.0"></rect></g><g fill="#EEF6FD"><circle cx="58.0" cy="250.0" r="22.0"></circle><circle cx="34.0" cy="256.0" r="16.0"></circle><circle cx="82.0" cy="257.0" r="17.0"></circle><circle cx="47.0" cy="240.0" r="15.0"></circle><circle cx="70.0" cy="239.0" r="14.0"></circle><circle cx="18.0" cy="262.0" r="10.0"></circle><circle cx="98.0" cy="263.0" r="11.0"></circle><rect x="10.0" y="256.0" width="96.0" height="14.0" rx="7.0"></rect></g><g transform="rotate(35 58 250)" filter="url(#pencil)"><g transform="rotate(-35 58 250)" fill="#FFFFFF"><circle cx="58.0" cy="250.0" r="22.0"></circle><circle cx="34.0" cy="256.0" r="16.0"></circle><circle cx="82.0" cy="257.0" r="17.0"></circle><circle cx="47.0" cy="240.0" r="15.0"></circle><circle cx="70.0" cy="239.0" r="14.0"></circle><circle cx="18.0" cy="262.0" r="10.0"></circle><circle cx="98.0" cy="263.0" r="11.0"></circle><rect x="10.0" y="256.0" width="96.0" height="14.0" rx="7.0"></rect></g></g></g><g class="c2" opacity="0.85"><g fill="none" stroke="#A9CFEE" stroke-width="3.4" filter="url(#pencilEdge)"><circle cx="352.0" cy="175.0" r="16.5"></circle><circle cx="334.0" cy="179.5" r="12.0"></circle><circle cx="370.0" cy="180.2" r="12.8"></circle><circle cx="343.8" cy="167.5" r="11.2"></circle><circle cx="361.0" cy="166.8" r="10.5"></circle><circle cx="322.0" cy="184.0" r="7.5"></circle><circle cx="382.0" cy="184.8" r="8.2"></circle><rect x="316.0" y="179.5" width="72.0" height="10.5" rx="5.2"></rect></g><g fill="#EEF6FD"><circle cx="352.0" cy="175.0" r="16.5"></circle><circle cx="334.0" cy="179.5" r="12.0"></circle><circle cx="370.0" cy="180.2" r="12.8"></circle><circle cx="343.8" cy="167.5" r="11.2"></circle><circle cx="361.0" cy="166.8" r="10.5"></circle><circle cx="322.0" cy="184.0" r="7.5"></circle><circle cx="382.0" cy="184.8" r="8.2"></circle><rect x="316.0" y="179.5" width="72.0" height="10.5" rx="5.2"></rect></g><g transform="rotate(35 352 175)" filter="url(#pencil)"><g transform="rotate(-35 352 175)" fill="#FFFFFF"><circle cx="352.0" cy="175.0" r="16.5"></circle><circle cx="334.0" cy="179.5" r="12.0"></circle><circle cx="370.0" cy="180.2" r="12.8"></circle><circle cx="343.8" cy="167.5" r="11.2"></circle><circle cx="361.0" cy="166.8" r="10.5"></circle><circle cx="322.0" cy="184.0" r="7.5"></circle><circle cx="382.0" cy="184.8" r="8.2"></circle><rect x="316.0" y="179.5" width="72.0" height="10.5" rx="5.2"></rect></g></g></g><g class="c1" opacity="0.9"><g fill="none" stroke="#A9CFEE" stroke-width="3.4" filter="url(#pencilEdge)"><circle cx="338.0" cy="520.0" r="25.3"></circle><circle cx="310.4" cy="526.9" r="18.4"></circle><circle cx="365.6" cy="528.0" r="19.5"></circle><circle cx="325.4" cy="508.5" r="17.2"></circle><circle cx="351.8" cy="507.4" r="16.1"></circle><circle cx="292.0" cy="533.8" r="11.5"></circle><circle cx="384.0" cy="535.0" r="12.6"></circle><rect x="282.8" y="526.9" width="110.4" height="16.1" rx="8.0"></rect></g><g fill="#EEF6FD"><circle cx="338.0" cy="520.0" r="25.3"></circle><circle cx="310.4" cy="526.9" r="18.4"></circle><circle cx="365.6" cy="528.0" r="19.5"></circle><circle cx="325.4" cy="508.5" r="17.2"></circle><circle cx="351.8" cy="507.4" r="16.1"></circle><circle cx="292.0" cy="533.8" r="11.5"></circle><circle cx="384.0" cy="535.0" r="12.6"></circle><rect x="282.8" y="526.9" width="110.4" height="16.1" rx="8.0"></rect></g><g transform="rotate(35 338 520)" filter="url(#pencil)"><g transform="rotate(-35 338 520)" fill="#FFFFFF"><circle cx="338.0" cy="520.0" r="25.3"></circle><circle cx="310.4" cy="526.9" r="18.4"></circle><circle cx="365.6" cy="528.0" r="19.5"></circle><circle cx="325.4" cy="508.5" r="17.2"></circle><circle cx="351.8" cy="507.4" r="16.1"></circle><circle cx="292.0" cy="533.8" r="11.5"></circle><circle cx="384.0" cy="535.0" r="12.6"></circle><rect x="282.8" y="526.9" width="110.4" height="16.1" rx="8.0"></rect></g></g></g><g class="c2" opacity="0.85"><g fill="none" stroke="#A9CFEE" stroke-width="3.4" filter="url(#pencilEdge)"><circle cx="40.0" cy="640.0" r="19.8"></circle><circle cx="18.4" cy="645.4" r="14.4"></circle><circle cx="61.6" cy="646.3" r="15.3"></circle><circle cx="30.1" cy="631.0" r="13.5"></circle><circle cx="50.8" cy="630.1" r="12.6"></circle><circle cx="4.0" cy="650.8" r="9.0"></circle><circle cx="76.0" cy="651.7" r="9.9"></circle><rect x="-3.2" y="645.4" width="86.4" height="12.6" rx="6.3"></rect></g><g fill="#EEF6FD"><circle cx="40.0" cy="640.0" r="19.8"></circle><circle cx="18.4" cy="645.4" r="14.4"></circle><circle cx="61.6" cy="646.3" r="15.3"></circle><circle cx="30.1" cy="631.0" r="13.5"></circle><circle cx="50.8" cy="630.1" r="12.6"></circle><circle cx="4.0" cy="650.8" r="9.0"></circle><circle cx="76.0" cy="651.7" r="9.9"></circle><rect x="-3.2" y="645.4" width="86.4" height="12.6" rx="6.3"></rect></g><g transform="rotate(35 40 640)" filter="url(#pencil)"><g transform="rotate(-35 40 640)" fill="#FFFFFF"><circle cx="40.0" cy="640.0" r="19.8"></circle><circle cx="18.4" cy="645.4" r="14.4"></circle><circle cx="61.6" cy="646.3" r="15.3"></circle><circle cx="30.1" cy="631.0" r="13.5"></circle><circle cx="50.8" cy="630.1" r="12.6"></circle><circle cx="4.0" cy="650.8" r="9.0"></circle><circle cx="76.0" cy="651.7" r="9.9"></circle><rect x="-3.2" y="645.4" width="86.4" height="12.6" rx="6.3"></rect></g></g></g><g class="c1" opacity="0.8"><g fill="none" stroke="#A9CFEE" stroke-width="3.4" filter="url(#pencilEdge)"><circle cx="250.0" cy="790.0" r="28.6"></circle><circle cx="218.8" cy="797.8" r="20.8"></circle><circle cx="281.2" cy="799.1" r="22.1"></circle><circle cx="235.7" cy="777.0" r="19.5"></circle><circle cx="265.6" cy="775.7" r="18.2"></circle><circle cx="198.0" cy="805.6" r="13.0"></circle><circle cx="302.0" cy="806.9" r="14.3"></circle><rect x="187.6" y="797.8" width="124.8" height="18.2" rx="9.1"></rect></g><g fill="#EEF6FD"><circle cx="250.0" cy="790.0" r="28.6"></circle><circle cx="218.8" cy="797.8" r="20.8"></circle><circle cx="281.2" cy="799.1" r="22.1"></circle><circle cx="235.7" cy="777.0" r="19.5"></circle><circle cx="265.6" cy="775.7" r="18.2"></circle><circle cx="198.0" cy="805.6" r="13.0"></circle><circle cx="302.0" cy="806.9" r="14.3"></circle><rect x="187.6" y="797.8" width="124.8" height="18.2" rx="9.1"></rect></g><g transform="rotate(35 250 790)" filter="url(#pencil)"><g transform="rotate(-35 250 790)" fill="#FFFFFF"><circle cx="250.0" cy="790.0" r="28.6"></circle><circle cx="218.8" cy="797.8" r="20.8"></circle><circle cx="281.2" cy="799.1" r="22.1"></circle><circle cx="235.7" cy="777.0" r="19.5"></circle><circle cx="265.6" cy="775.7" r="18.2"></circle><circle cx="198.0" cy="805.6" r="13.0"></circle><circle cx="302.0" cy="806.9" r="14.3"></circle><rect x="187.6" y="797.8" width="124.8" height="18.2" rx="9.1"></rect></g></g></g></svg>
+  <svg class="logo" viewBox="0 0 160 92" role="img" aria-label="ishin">
+    <mask id="rbMask" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="92"><path class="rbm" pathLength="100" d="M20 88 A60 60 0 0 1 140 88" fill="none" stroke="#fff" stroke-width="40"></path></mask>
+    <g mask="url(#rbMask)"><g class="rbw" filter="url(#pencil)" fill="none" stroke-width="5" stroke-linecap="round">
+      <path pathLength="100" d="M8 88 A72 72 0 0 1 152 88" stroke="#FF6FA5"></path>
+      <path pathLength="100" d="M13 88 A67 67 0 0 1 147 88" stroke="#FF8A3D"></path>
+      <path pathLength="100" d="M18 88 A62 62 0 0 1 142 88" stroke="#FFC93C"></path>
+      <path pathLength="100" d="M23 88 A57 57 0 0 1 137 88" stroke="#4CC38A"></path>
+      <path pathLength="100" d="M28 88 A52 52 0 0 1 132 88" stroke="#3FA7F5"></path>
+      <path pathLength="100" d="M33 88 A47 47 0 0 1 127 88" stroke="#8B6CF0"></path>
+    </g></g>
+    <g transform="rotate(35 80 50)" filter="url(#pencil)"><g transform="rotate(-35 80 50)">
+      <g fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+        <path transform="rotate(-3 10 60)" d="M10 44 V80" stroke="#FF6FA5"></path>
+        <path transform="rotate(5 38 60)" d="M50 46 C47 41 42 39 38 39 C32 39 27 42 27 49 C27 57 51 56 51 69 C51 77 45 81 38 81 C33 81 28 79 26 74" stroke="#FF8A3D"></path>
+        <g transform="rotate(-2 77 50)" stroke="#4CC38A"><path d="M64 16 V80"></path><path d="M64 56 C64 45 70 39 78 39 C86 39 91 45 91 54 V80"></path></g>
+        <path transform="rotate(4 106 60)" d="M106 44 V80" stroke="#3FA7F5"></path>
+        <g transform="rotate(-4 136 60)" stroke="#8B6CF0"><path d="M122 42 V80"></path><path d="M122 56 C122 45 128 39 136 39 C144 39 149 45 149 54 V80"></path></g>
+      </g>
+      <path d="M10 31 C2 25 4 18 10 22 C16 18 18 25 10 31 Z" fill="#FF6FA5"></path>
+      <path d="M107 31 C99 25 101 18 107 22 C113 18 115 25 107 31 Z" fill="#3FA7F5"></path>
+    </g></g>
+  </svg>
+  <h1><span data-bind="from">Anton</span> sent you a coffee</h1>
+  <div class="sky" id="sky">
+    <div class="spot">
+      <div class="trail" id="trail" aria-hidden="true"></div>
+      <div class="shadow"></div>
+      <div class="flyer"><div class="bob">
+        <svg viewBox="10 13 90 80" role="img" aria-label="Hato-kun, a heart-shaped dove, carrying a mug of coffee"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGrad)"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGradDeep)"></path></g></g><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g class="wing"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#7CC4F8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#2B86CF"></path></g></g><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<path d="M40 46 Q31 37 21 30 M36 48 Q27 44 20 45" fill="none" stroke="#6E4A3A" stroke-width="0.8" stroke-linecap="round" filter="url(#pencilEdge)"></path></g><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#7A4E35" stroke-width="3" stroke-linecap="round" filter="url(#pencilEdge)"></path><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#FBEBC8" stroke-width="1.3" stroke-linecap="round"></path><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#FBEBC8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#F1D7A8"></path></g></g><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="none" stroke="#7A4E35" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)" fill="#FF6FA5"><path d="M74 54.3 C71.6 52.8 71.6 50.7 72.92 50.7 C73.52 50.7 74 51.18 74 51.72 C74 51.18 74.48 50.7 75.08 50.7 C76.4 50.7 76.4 52.8 74 54.3 Z"></path><path d="M79 54.3 C76.6 52.8 76.6 50.7 77.92 50.7 C78.52 50.7 79 51.18 79 51.72 C79 51.18 79.48 50.7 80.08 50.7 C81.4 50.7 81.4 52.8 79 54.3 Z"></path><path d="M84 54.3 C81.6 52.8 81.6 50.7 82.92 50.7 C83.52 50.7 84 51.18 84 51.72 C84 51.18 84.48 50.7 85.08 50.7 C86.4 50.7 86.4 52.8 84 54.3 Z"></path></g></g><ellipse cx="79" cy="46.3" rx="9" ry="1.6" fill="#6B4A35" filter="url(#pencil)"></ellipse><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" style="fill:var(--paper)"></path><g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#4FA8E8"></path></g></g><g transform="rotate(-30 50 60)" filter="url(#pencil2)" opacity="0.5"><g transform="rotate(30 50 60)"><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#2B86CF"></path></g></g><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="none" stroke="#6E4A3A" stroke-width="1.2" stroke-linejoin="round" filter="url(#pencilEdge)" opacity="0.9"></path>
+<g transform="rotate(35 50 60)" filter="url(#pencil)"><g transform="rotate(-35 50 60)"><path d="M79 24 L85.5 27.5 L79 31 Z" fill="#FFA62B"></path></g></g><path d="M66 33 Q68 31.5 70 33" fill="none" stroke="#FF6FA5" stroke-width="1.6" stroke-linecap="round" opacity=".55"></path><circle cx="73.5" cy="25.5" r="2.8" fill="#2A1B14"></circle><circle cx="74.4" cy="24.6" r="0.9" fill="#FFFFFF"></circle></svg>
+      </div></div>
+    </div>
+    <p class="landtxt">Hato-kun brought your coffee</p>
+  </div>
+  <div class="take"><button class="big" id="take">Take your coffee</button></div>
+</section>
+
+<!-- 4. Card -->
+<section class="screen" id="card" aria-label="Your card">
+  <div class="cc">
+    <svg class="rb" viewBox="0 0 160 92" aria-hidden="true"><use href="#rainbow"></use></svg>
+    <svg class="d" viewBox="10 13 90 80" aria-hidden="true"><use href="#hatoMint"></use></svg>
+    <div class="t"><div class="wm"><span>i</span><span>s</span><span>h</span><span>i</span><span>n</span></div></div>
+    <div class="k"><span data-bind="kind">Coffee</span><small>from <span data-bind="from">Anton</span></small></div>
+    <div class="n"><span class="lab" data-bind="limitLabel">up to $10</span>•••• <span data-bind="last4">4812</span></div>
+  </div>
+  <p class="letter">“<span data-bind="msg">You crossed my mind. This coffee's on me.</span>”<cite><span data-bind="from">Anton</span></cite></p>
+  <dl class="facts">
+    <dt>Where</dt><dd>any coffee shop</dd>
+    <dt>Amount</dt><dd data-bind="limitText">up to $10, one use</dd>
+    <dt>Valid until</dt><dd data-bind="expires">Mar 27</dd>
+  </dl>
+  <div class="spacer"></div>
+  <button class="walletbtn" id="addWallet"><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="4" fill="#FFFFFF"></rect><rect x="1" y="3.5" width="24" height="4" fill="#3FA7F5"></rect><rect x="1" y="6.5" width="24" height="4" fill="#4CC38A"></rect><rect x="1" y="9.5" width="24" height="4" fill="#FFC93C"></rect><rect x="1" y="12.5" width="24" height="3" fill="#FF6FA5"></rect><path d="M1 12 H8 Q10 12 11 13.5 Q13 16 15 13.5 Q16 12 18 12 H25 V15 Q25 19 21 19 H5 Q1 19 1 15 Z" fill="#E9E4DA"></path></svg>Add to Apple Wallet</button>
+  <p class="small">Pay with your phone like any card. <span data-bind="from">Anton</span> has already paid.</p>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+    <div class="grab"></div>
+    <h3 id="sheetT">Adding card to Wallet</h3>
+    <p class="who"><span data-bind="kind">Coffee</span> from <span data-bind="from">Anton</span> · •••• <span data-bind="last4">4812</span></p>
+    <ol class="steps" id="steps">
+      <li><span class="dot"></span><div><b>Issuing bank creates the card</b><small>virtual, $<span data-bind="limit">10</span> limit, coffee shops only (MCC 5814)</small></div></li>
+      <li><span class="dot"></span><div><b>Wallet receives a card token</b><small>the real card number never sits on your phone</small></div></li>
+      <li><span class="dot"></span><div><b>Ready to pay</b><small>valid until <span data-bind="expires">Mar 27</span></small></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 5. Done -->
+<section class="screen" id="done" aria-label="Done">
+  <div class="pocket">
+    <div class="cc">
+      <svg class="rb" viewBox="0 0 160 92" aria-hidden="true"><use href="#rainbow"></use></svg>
+      <svg class="d" viewBox="10 13 90 80" aria-hidden="true"><use href="#hatoMint"></use></svg>
+      <div class="t"><div class="wm"><span>i</span><span>s</span><span>h</span><span>i</span><span>n</span></div></div>
+      <div class="k"><span data-bind="kind">Coffee</span><small>from <span data-bind="from">Anton</span></small></div>
+    </div>
+    <div class="lip"><span>Wallet</span><em>✓ added</em></div>
+  </div>
+  <h1>Your coffee is in Wallet</h1>
+  <ol class="how">
+    <li>At the café, double-click the side button.</li>
+    <li>Pick “<span data-bind="kind">Coffee</span> from <span data-bind="from">Anton</span>”.</li>
+    <li>Hold your iPhone near the reader.</li>
+  </ol>
+  <div class="f">
+    <label id="notifyLbl">When you use it</label>
+    <div class="seg" role="group" aria-labelledby="notifyLbl" id="seg">
+      <button type="button" data-notify="1" aria-pressed="true">Tell <span data-bind="from">Anton</span></button>
+      <button type="button" data-notify="0" aria-pressed="false">Drink in secret</button>
+    </div>
+    <p class="seghint" id="segHint"></p>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button class="big" id="payBtn">Pay at a café</button>
+    <div class="row-links"><button class="link" id="reply">Send a coffee back</button><button class="link" id="restart">Start over</button></div>
+  </div>
+</section>
+
+<!-- 6. Paying in Wallet -->
+<section class="screen" id="pay" aria-label="Paying with the card">
+  <div class="paytop">Wallet</div>
+  <div class="cc">
+    <svg class="rb" viewBox="0 0 160 92" aria-hidden="true"><use href="#rainbow"></use></svg>
+    <svg class="d" viewBox="10 13 90 80" aria-hidden="true"><use href="#hatoMint"></use></svg>
+    <div class="t"><div class="wm"><span>i</span><span>s</span><span>h</span><span>i</span><span>n</span></div></div>
+    <div class="k"><span data-bind="kind">Coffee</span><small>from <span data-bind="from">Anton</span></small></div>
+    <div class="n"><span class="lab" data-bind="limitLabel">up to $10</span>•••• <span data-bind="last4">4812</span></div>
+  </div>
+  <div class="reader" id="reader" aria-hidden="true">
+    <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+    <svg class="phoneic" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M10 18.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+    <svg class="checkic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+  </div>
+  <p class="paystate" id="payState" aria-live="polite">Hold near reader</p>
+  <p class="paysub" id="paySub"><span data-bind="kind">Coffee</span> from <span data-bind="from">Anton</span></p>
+</section>
+
+<!-- 7. Anton's phone -->
+<section class="screen" id="anton" aria-label="Anton's phone">
+  <span class="whose">Meanwhile, on <span data-bind="from">Anton</span>’s phone</span>
+  <div class="lock-time">9:41</div>
+  <div class="lock-date" data-bind="today">Monday, March 2</div>
+  <div class="notif" id="notif">
+    <span class="ic"><svg width="36" height="36" viewBox="8 3 88 88" aria-hidden="true"><path d="M51 78 C36 68 24 56 25 43 C26 33 34 28 41 29 C47 30 52 34 53 39 C55 33 58 22 63 19 C67 16 74 15 78 19 C82 23 81 30 79 34 C80 44 80 52 76 60 C70 70 60 74 51 78 Z" fill="url(#hmGrad)" stroke="#6E4A3A" stroke-width="2"></path><path d="M44 47 C38 34 27 25 15 25 C19 33 23 39 29 43 C23 43 19 45 16 49 C27 54 37 53 45 51 Z" fill="#7CC4F8" stroke="#6E4A3A" stroke-width="1.8"></path><path d="M90 48.5 C96.5 47.5 97 55.5 89.3 55.5" fill="none" stroke="#7A4E35" stroke-width="2" stroke-linecap="round"></path><path d="M67.5 46 H90.5 L89 55 Q88 58 84 58 H74 Q70 58 69.5 55 Z" fill="#FBEBC8" stroke="#7A4E35" stroke-width="2"></path><path d="M60 48 C65 46 72 48 78 52 C81 54 81 57 78 58 C79 59 77 60.5 75 60 C70 60 64 58 60.5 55 C58.5 53 58.5 50 60 48 Z" fill="#4FA8E8" stroke="#6E4A3A" stroke-width="1.8"></path><path d="M79 23.5 L87 27.5 L79 31.5 Z" fill="#FFA62B"></path><circle cx="73.5" cy="25.5" r="3" fill="#2A1B14"></circle></svg></span>
+    <div class="nb">
+      <div class="nh"><b>ishin</b><span>now</span></div>
+      <b><span data-bind="to">Katya</span> is having your coffee</b>
+      <p>Hato-kun delivered it. Enjoy the warm feeling.</p>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions"><button class="big lockbtn" id="restart2">Start over</button></div>
+</section>
+
+<!-- 8. Secret -->
+<section class="screen" id="secret" aria-label="Paid in secret">
+  <div class="spacer"></div>
+  <svg class="secretdove" viewBox="10 13 90 80" aria-hidden="true"><use href="#hato"></use></svg>
+  <h1>Enjoy it quietly</h1>
+  <p class="secretp"><span data-bind="from">Anton</span> won’t get a notification.</p>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button class="big" id="reply2">Send a coffee back</button>
+    <button class="link" id="restart3">Start over</button>
+  </div>
+</section>
+</div>
+<p class="note">ishin prototype. No real card is issued, nothing is charged, and nothing is added to Wallet.</p>
+</div>
+
+<script>
+(function(){
+  /* Share links open your bot's Mini App. Either fill these in, or add ?bot=<bot_username> (and &app=<short_name> for a /newapp app)
+     to the Mini App URL you give BotFather. Left empty, shared links open the page itself in a browser. */
+  var CONFIG = {bot:'', app:''};
+
+  var S = {to:'Katya', from:'Anton', msg:"You crossed my mind. This coffee's on me.", limit:10, kind:'Coffee', last4:'4812', notify:true};
+  var $ = function(id){return document.getElementById(id)};
+  var timers = [];
+  function later(fn, ms){timers.push(setTimeout(fn, ms))}
+  function clearAll(){timers.forEach(clearTimeout); timers = []}
+  function expires(){
+    return 'Mar 27';
+  }
+
+  /* ---------- Telegram bridge ---------- */
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var inTg = !!(tg && tg.platform && tg.platform !== 'unknown');
+  var qs = new URLSearchParams(location.search);
+  var BOT = (qs.get('bot') || CONFIG.bot || '').replace(/^@/, '');
+  var APP = qs.get('app') || CONFIG.app || '';
+  var tgUser = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+  function can(v){ try{ return inTg && tg.isVersionAtLeast(v) }catch(e){ return false } }
+  function haptic(type, style){
+    if(!can('6.1') || !tg.HapticFeedback) return;
+    try{
+      if(type === 'impact') tg.HapticFeedback.impactOccurred(style || 'light');
+      else if(type === 'notify') tg.HapticFeedback.notificationOccurred(style || 'success');
+      else tg.HapticFeedback.selectionChanged();
+    }catch(e){}
+  }
+
+  /* gift <-> link payload (start_param allows A-Z a-z 0-9 _ - and up to 512 chars) */
+  var KINDS = [{kind:'Coffee', limit:10}, {kind:'Coffee + snack', limit:20}];
+  function b64urlEncode(str){
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(s){
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '=';
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function packGift(){
+    var msg = Array.from(S.msg), code;
+    do{
+      code = 'g' + b64urlEncode(JSON.stringify([1, S.to, S.from, msg.join(''), S.limit >= 20 ? 1 : 0, S.last4]));
+      msg.pop();
+    }while(code.length > 500 && msg.length);
+    return code;
+  }
+  function unpackGift(code){
+    if(!code || code.charAt(0) !== 'g') return null;
+    try{
+      var a = JSON.parse(b64urlDecode(code.slice(1)));
+      if(!Array.isArray(a) || a[0] !== 1) return null;
+      var k = KINDS[a[4]] || KINDS[0];
+      return {to:String(a[1] || '').slice(0, 16) || 'Katya', from:String(a[2] || '').slice(0, 16) || 'Anton',
+        msg:String(a[3] || '').slice(0, 90) || 'You crossed my mind.', kind:k.kind, limit:k.limit,
+        last4:/^\d{4}$/.test(a[5]) ? a[5] : '4812'};
+    }catch(e){ return null; }
+  }
+  function startParam(){
+    var p = (inTg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || qs.get('tgWebAppStartParam') || qs.get('g') || '';
+    if(!p){ var m = /(?:^#|&)g=([\w-]+)/.exec(location.hash); if(m) p = m[1]; }
+    return p;
+  }
+  function giftLink(code){
+    if(BOT) return 'https://t.me/' + BOT + (APP ? '/' + APP : '') + '?startapp=' + code;
+    var u = new URL(location.href); u.hash = ''; u.searchParams.delete('tgWebAppStartParam'); u.searchParams.set('g', code);
+    return u.toString();
+  }
+  function shareGift(){
+    var link = giftLink(packGift());
+    var text = S.from + ' sent you a coffee ☕';
+    if(!can('6.1')) return;
+    try{ tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text)); }catch(e){}
+  }
+
+  /* header / background colours follow the current screen */
+  var current = 'chat';
+  var BACK = {compose:1, deliver:1, card:1, done:1, anton:1, secret:1};
+  var CHROME = {chat:['#FFFFFF','#FFFFFF'], deliver:['#DDEEFB','#DDEEFB'], pay:['#111111','#111111'], anton:['#CFE6FA','#F7D9E6']};
+  function afterColor(){
+    var c = getComputedStyle(document.documentElement).getPropertyValue('--after').trim();
+    return /^#[0-9a-f]{6}$/i.test(c) ? c : '#FFFFFF';
+  }
+  function syncChrome(){
+    if(!inTg) return;
+    var c = CHROME[current] || [afterColor(), afterColor()];
+    try{ if(can('6.9')) tg.setHeaderColor(c[0]); }catch(e){}
+    try{ if(can('6.1')) tg.setBackgroundColor(c[1]); }catch(e){}
+    try{ if(can('7.10')) tg.setBottomBarColor(c[1]); }catch(e){}
+  }
+  function syncBack(){
+    if(!can('6.1')) return;
+    try{ if(BACK[current]) tg.BackButton.show(); else tg.BackButton.hide(); }catch(e){}
+  }
+  function onBack(){
+    if($('sheet').classList.contains('on')){ clearAll(); resetSheet(); haptic('impact', 'light'); return; }
+    if(current === 'pay') return;
+    haptic('impact', 'light');
+    restart();
+  }
+
+  function bind(){
+    var v = {amount:(S.limit >= 20 ? '13.90' : '4.80'), today:new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}), kind:S.kind, to:S.to, from:S.from, msg:S.msg, last4:S.last4, limit:S.limit,
+      toInitial:(S.to || '?').charAt(0).toUpperCase(),
+      limitLabel:'up to $' + S.limit, limitText:'up to $' + S.limit + ', one use', expires:expires()};
+    document.querySelectorAll('[data-bind]').forEach(function(el){ el.textContent = v[el.getAttribute('data-bind')]; });
+  }
+  function go(id){
+    current = id;
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.toggle('on', s.id === id); });
+    var t = $(id).querySelector('button:not([tabindex="-1"])');
+    if(t && id !== 'deliver') setTimeout(function(){ try{ t.focus({preventScroll:true}) }catch(e){} }, 380);
+    syncBack(); syncChrome();
+  }
+  document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click', function(){ go(b.getAttribute('data-go')) }); });
+
+  // hearts dropped along the flight path (positions match the flyIn keyframes)
+  var colors = ['#FF6FA5','#FF8A3D','#FFC93C','#4CC38A','#3FA7F5','#8B6CF0'];
+  var pts = [[-300,-250,.2],[-240,-170,.5],[-200,-120,.7],[-150,-150,.95],[-90,-190,1.3],[-50,-140,1.6],[-10,-70,1.95]];
+  pts.forEach(function(p, i){
+    var el = document.createElement('i');
+    el.style.left = (p[0] - 30) + 'px'; el.style.top = (p[1] + 10) + 'px';
+    el.style.setProperty('--c', colors[i % 6]); el.style.animationDelay = p[2] + 's';
+    $('trail').appendChild(el);
+  });
+
+  var sky = $('sky'), deliver = $('deliver');
+  function startDelivery(){
+    clearAll();
+    deliver.classList.remove('run', 'landed'); void sky.offsetWidth;
+    deliver.classList.add('run');
+    later(function(){ haptic('impact', 'soft'); }, 2650);
+    later(function(){
+      deliver.classList.add('landed');
+      try{ $('take').focus({preventScroll:true}) }catch(e){}
+    }, 3100);
+  }
+  function resetSheet(){
+    $('scrim').classList.remove('on'); $('sheet').classList.remove('on');
+    document.querySelectorAll('#steps li').forEach(function(li){ li.className = '' });
+  }
+
+  $('openLink').addEventListener('click', function(){ haptic('impact', 'light'); resetSheet(); go('deliver'); startDelivery(); });
+  $('take').addEventListener('click', function(){ haptic('impact', 'medium'); clearAll(); go('card'); });
+
+  $('addWallet').addEventListener('click', function(){
+    haptic('impact', 'medium');
+    clearAll(); resetSheet();
+    $('scrim').classList.add('on'); $('sheet').classList.add('on');
+    var li = document.querySelectorAll('#steps li'), t = 450;
+    li.forEach(function(item, k){
+      later(function(){ item.className = 'go' }, t);
+      t += k === 0 ? 1300 : 900;
+      later(function(){ item.className = 'ok'; haptic('select'); }, t);
+    });
+    later(function(){ resetSheet(); go('done'); haptic('notify', 'success'); }, t + 700);
+  });
+  $('scrim').addEventListener('click', function(){ clearAll(); resetSheet(); });
+  function restart(){ clearAll(); resetSheet(); deliver.classList.remove('run','landed'); $('pay').classList.remove('paid'); go('chat'); }
+  ['restart','restart2','restart3'].forEach(function(id){ $(id).addEventListener('click', restart) });
+  function segHint(){
+    $('segHint').textContent = S.notify ? (S.from + ' gets a little note when you pay.') : (S.from + ' won’t know when you pay.');
+  }
+  $('seg').addEventListener('click', function(e){
+    var c = e.target.closest('button'); if(!c) return;
+    haptic('select');
+    S.notify = c.getAttribute('data-notify') === '1';
+    document.querySelectorAll('#seg button').forEach(function(x){ x.setAttribute('aria-pressed', x === c ? 'true' : 'false') });
+    segHint();
+  });
+  $('payBtn').addEventListener('click', function(){
+    haptic('impact', 'medium');
+    clearAll(); var pay = $('pay'); pay.classList.remove('paid');
+    $('payState').textContent = 'Hold near reader';
+    go('pay');
+    later(function(){ pay.classList.add('paid'); $('payState').textContent = 'Done'; haptic('notify', 'success'); }, 2600);
+    later(function(){ go(S.notify ? 'anton' : 'secret'); }, 4300);
+  });
+
+  function openCompose(swap){
+    if(swap){ $('fTo').value = S.from; $('fFrom').value = S.to; $('fMsg').value = "Thank you! This one's on me."; }
+    else {
+      $('fTo').value = S.to;
+      $('fFrom').value = (tgUser && tgUser.first_name) ? String(tgUser.first_name).slice(0, 16) : S.from;
+      $('fMsg').value = S.msg;
+    }
+    document.querySelectorAll('.chip').forEach(function(x){ x.setAttribute('aria-pressed', +x.getAttribute('data-limit') === S.limit ? 'true' : 'false') });
+    haptic('impact', 'light');
+    go('compose');
+  }
+  $('toCompose').addEventListener('click', function(){ openCompose(false) });
+  $('reply').addEventListener('click', function(){ openCompose(true) });
+  $('reply2').addEventListener('click', function(){ openCompose(true) });
+  $('chips').addEventListener('click', function(e){
+    var c = e.target.closest('.chip'); if(!c) return;
+    haptic('select');
+    document.querySelectorAll('.chip').forEach(function(x){ x.setAttribute('aria-pressed', x === c ? 'true' : 'false') });
+  });
+  $('form').addEventListener('submit', function(e){ e.preventDefault(); $('send').click(); });
+  $('send').addEventListener('click', function(){
+    S.to = $('fTo').value.trim() || 'Katya';
+    S.from = $('fFrom').value.trim() || 'Anton';
+    S.msg = $('fMsg').value.trim() || 'You crossed my mind.';
+    var ch = document.querySelector('.chip[aria-pressed="true"]');
+    S.limit = +ch.getAttribute('data-limit'); S.kind = ch.getAttribute('data-kind');
+    S.last4 = String(1000 + Math.floor(Math.random() * 9000));
+    haptic('impact', 'medium');
+    if(inTg) shareGift();   // Telegram's chat picker: the friend gets a link that opens this Mini App on the delivery screen
+    bind(); segHint(); resetSheet(); go('chat');
+    var m = $('giftMsg'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
+    var box = $('msgs'); box.scrollTop = box.scrollHeight;
+  });
+
+  // opened from a shared link: start straight on the delivery screen
+  var incoming = unpackGift(startParam());
+  if(incoming){ S.to = incoming.to; S.from = incoming.from; S.msg = incoming.msg; S.kind = incoming.kind; S.limit = incoming.limit; S.last4 = incoming.last4; }
+  bind(); segHint();
+
+  // colour variants of the screens after delivery: white / yellow / green
+  var PALS = ['white','yellow','green'], NAMES = {white:'White', yellow:'Yellow', green:'Green'};
+  function setPal(k){
+    if(PALS.indexOf(k) < 0) k = 'white';
+    document.documentElement.setAttribute('data-palette', k);
+    $('palName').textContent = NAMES[k];
+    syncChrome();
+  }
+  $('palBtn').addEventListener('click', function(){
+    haptic('select');
+    var cur = document.documentElement.getAttribute('data-palette') || 'white';
+    setPal(PALS[(PALS.indexOf(cur) + 1) % 3]);
+  });
+  setPal(qs.get('pal') || (location.hash || '').slice(1));
+
+  if(inTg){
+    try{ tg.expand(); }catch(e){}
+    try{ if(can('7.7')) tg.disableVerticalSwipes(); }catch(e){}
+    try{ if(can('6.1')) tg.BackButton.onClick(onBack); }catch(e){}
+    try{ tg.onEvent('themeChanged', syncChrome); }catch(e){}
+  }
+  if(incoming){
+    var root = document.documentElement;
+    root.classList.add('instant');
+    go('deliver'); startDelivery();
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ root.classList.remove('instant'); }); });
+  } else { syncBack(); syncChrome(); }
+  if(inTg){ try{ tg.ready(); }catch(e){} }
+})();
+</script>
+
+</body></html>
