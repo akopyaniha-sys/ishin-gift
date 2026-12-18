@@ -9,7 +9,7 @@
   --sat:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));
   --sab:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));
   padding-top:var(--sat)}html{scroll-padding-top:var(--sat)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Pangolin&family=Yomogi&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Yomogi&display=swap">
 </head><body>
 <style>
 /* Layout: one phone-sized stage; five screens swap inside it like an app. Variant H world: coloured pencil on warm paper, navy ink. Light only. */
@@ -17,7 +17,7 @@
   --paper:#DDEEFB; --card:#FFF7E8; --ink:#23305E; --ink-soft:#5A6185; --brown:#6E4A3A;
   --pink:#FF6FA5; --orange:#FF8A3D; --yellow:#FFC93C; --green:#4CC38A; --blue:#3FA7F5; --violet:#8B6CF0; --sky:#D7EEFF; --mint:#FEF4D2; --lock-a:#CFE6FA; --lock-b:#F7D9E6; --mint-edge:#F0DFA8;
   --table:#CBE1F3; --chat:#E3EBEF; --line:#B5D2EA; --black:#111111; --white:#FFFFFF;
-  --hand:'Yomogi','Pangolin','Comic Sans MS',cursive; --body:'Nunito',system-ui,sans-serif;
+  --hand:'Hand Cyrillic','Yomogi','Comic Sans MS',cursive; --body:'Nunito',system-ui,sans-serif;
   --card-shadow:rgba(120,95,20,.2);
   color-scheme:light;
 }
@@ -250,6 +250,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 @keyframes drift1{to{transform:translateX(10px)}}
 @keyframes drift2{to{transform:translateX(-12px)}}
 /* ---------- Telegram Mini App ---------- */
+/* Russian letters in the hand font: Shantell Sans Light, used only for Cyrillic code points */
+@font-face{font-family:'Hand Cyrillic';font-style:normal;font-weight:400;font-display:swap;
+  src:url(https://fonts.gstatic.com/s/shantellsans/v13/FeUaS0pCoLIo-lcdY7kjvNoQqWVWB0qWpl29ajppTuUTu_kJKmHesPOL-maYi4xZeHCNQ09eBlmv2QcUzJ39-rAISYQiS1i8wv0TijRMagRdow.woff2) format('woff2');
+  unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Hand Cyrillic';font-style:normal;font-weight:400;font-display:swap;
+  src:url(https://fonts.gstatic.com/s/shantellsans/v13/FeUaS0pCoLIo-lcdY7kjvNoQqWVWB0qWpl29ajppTuUTu_kJKmHesPOL-maYi4xZeHCNQ09eBlmv2QcUzJ39-rAISYQiS1i1wv0TijRMagRdow.woff2) format('woff2');
+  unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 html,body{overscroll-behavior:none}
 body{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -375,7 +382,7 @@ html.instant .screen{transition:none!important}
     </div>
     <div class="f"><label for="fMsg">A few words</label><textarea id="fMsg" maxlength="90">You crossed my mind. This coffee's on me.</textarea></div>
   </form>
-  <div class="foot"><button class="big" id="send">Send to chat</button><p class="small tg-only">You’ll pick a Telegram chat. When they tap the link, Hato-kun flies in.</p></div>
+  <div class="foot"><button class="big" id="send">Send to chat</button><p class="small tg-only">Your friend taps the link and Hato-kun flies in.</p></div>
 </section>
 
 <!-- 3. Delivery: Hato-kun flies in with the coffee -->
