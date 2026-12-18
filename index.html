@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
 <title>ishin · Send a coffee</title>
 <!-- Telegram Mini App SDK: must load before the app script -->
@@ -259,7 +259,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
   unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 html,body{overscroll-behavior:none}
 body{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
-button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+/* screens that are not shown never catch taps (iOS) */
+.screen:not(.on){pointer-events:none}
 .tg-only{display:none}
 html.tg .tg-only{display:block}
 .foot .small{margin-top:10px}
@@ -748,6 +749,17 @@ html.instant .screen{transition:none!important}
     haptic('select');
     document.querySelectorAll('.chip').forEach(function(x){ x.setAttribute('aria-pressed', x === c ? 'true' : 'false') });
   });
+  // iOS (Telegram on iPhone): focus text fields from the tap itself, so the keyboard always opens
+  ['fTo','fFrom','fMsg'].forEach(function(id){
+    var el = $(id), x = 0, y = 0;
+    el.addEventListener('touchstart', function(e){ var t = e.touches[0]; x = t.clientX; y = t.clientY; }, {passive:true});
+    el.addEventListener('touchend', function(e){
+      var t = e.changedTouches[0];
+      if(Math.abs(t.clientX - x) > 10 || Math.abs(t.clientY - y) > 10) return;   // it was a scroll, not a tap
+      if(document.activeElement === el) return;
+      try{ el.focus(); var n = el.value.length; el.setSelectionRange(n, n); }catch(err){}
+    }, {passive:true});
+  });
   $('form').addEventListener('submit', function(e){ e.preventDefault(); $('send').click(); });
   $('send').addEventListener('click', function(){
     S.to = $('fTo').value.trim() || 'Katya';
@@ -785,7 +797,6 @@ html.instant .screen{transition:none!important}
 
   if(inTg){
     try{ tg.expand(); }catch(e){}
-    try{ if(can('7.7')) tg.disableVerticalSwipes(); }catch(e){}
     try{ if(can('6.1')) tg.BackButton.onClick(onBack); }catch(e){}
     try{ tg.onEvent('themeChanged', syncChrome); }catch(e){}
   }
